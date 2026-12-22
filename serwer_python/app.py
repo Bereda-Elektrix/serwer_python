@@ -8,7 +8,7 @@ import os
 import binascii
 
 app = Flask(__name__)
-app.secret_key = "secret_key"  # Sekretne klucz sesji
+app.secret_key = os.environ.get("SECRET_KEY") or os.urandom(32)
 
 # Konfiguracja Flask-Login
 login_manager = LoginManager()
@@ -43,8 +43,8 @@ def check_password(stored_password, user_password):
     hashed_user_password = hashlib.pbkdf2_hmac('sha256',user_password.encode('utf-8'),salt,100000)
     # Sprawdzenie czy hashe się zgadzają
     return hashed_user_password == binascii.unhexlify(stored_password)[16:]
-# Proste przechowywanie danych logowania
-users = {"admin": {"hashed_password": hash_password("admin")}}
+# Użytkownicy trzymani w pamięci; konto zakłada się przez formularz rejestracji
+users = {}
 
 class User(UserMixin):
     pass
@@ -179,4 +179,7 @@ def data():
     '''
 
 if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=5000, debug=True, ssl_context=('c:/Users/2020/Desktop/Bemsi projekt/certyfikaty/server.crt', 'c:/Users/2020/Desktop/Bemsi projekt/certyfikaty/ca.key'))
+    cert, key = os.environ.get("TLS_CERT"), os.environ.get("TLS_KEY")
+    # Bez własnego certyfikatu Flask generuje tymczasowy, podpisany przez siebie
+    ssl_context = (cert, key) if cert and key else "adhoc"
+    app.run(host=os.environ.get("HOST", "127.0.0.1"), port=5000, ssl_context=ssl_context)
